@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Scramble Word Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css?family=Montserrat:700,400&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: rgba(255,255,255,0.95);
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+            padding: 2.5rem 2rem 2rem 2rem;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+        }
+        h1 {
+            margin-top: 0;
+            color: #2575fc;
+            font-size: 2.2rem;
+            letter-spacing: 2px;
+        }
+        .scrambled-word {
+            font-size: 2.5rem;
+            letter-spacing: 0.4em;
+            color: #6a11cb;
+            margin: 1.5rem 0;
+            font-weight: 700;
+            user-select: none;
+            word-break: break-all;
+            overflow-wrap: break-word;
+            max-width: 100%;
+            white-space: pre-wrap;
+            display: block;
+        }
+        input[type="text"] {
+            font-size: 1.2rem;
+            padding: 0.7rem;
+            border: 2px solid #2575fc;
+            border-radius: 8px;
+            width: 80%;
+            margin-bottom: 1rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+        input[type="text"]:focus {
+            border: 2px solid #6a11cb;
+        }
+        button {
+            background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 0.7rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 0.5rem;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: linear-gradient(90deg, #2575fc 0%, #6a11cb 100%);
+        }
+        .score {
+            font-size: 1.1rem;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        .message {
+            font-size: 1.1rem;
+            margin: 1rem 0;
+            min-height: 1.5em;
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        .timer {
+            position: absolute;
+            top: 1.2rem;
+            right: 1.5rem;
+            font-size: 1.1rem;
+            color: #2575fc;
+            font-weight: 700;
+            background: #e3eaff;
+            padding: 0.3rem 0.8rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(37,117,252,0.08);
+        }
+        .hint {
+            color:#555;
+            font-size:1em;
+            margin-bottom:1em;
+            min-height:1.5em;
+        }
+        #hintBtn {
+            background: linear-gradient(90deg, #f7971e 0%, #ffd200 100%);
+            color: #333;
+            font-weight: 700;
+            margin-bottom: 0.5em;
+            margin-top: 0.5em;
+            padding: 0.5rem 1.5rem;
+            font-size: 1em;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-block;
+        }
+        #hintBtn:hover {
+            background: linear-gradient(90deg, #ffd200 0%, #f7971e 100%);
+        }
+        @media (max-width: 500px) {
+            .container {
+                padding: 1.2rem 0.5rem 1.5rem 0.5rem;
+            }
+            .scrambled-word {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="timer" id="timer">30</div>
+        <h1>Scramble!</h1>
+        <div class="score" id="score">Score: 0</div>
+        <div class="scrambled-word" id="scrambledWord">Loading...</div>
+        <input type="text" id="guessInput" placeholder="Unscramble the word" autocomplete="off" />
+        <button id="hintBtn" style="display:inline-block;">Show Hint</button>
+        <div class="hint" id="hint"></div>
+        <div class="message" id="message"></div>
+        <button id="submitBtn">Submit</button>
+        <button id="skipBtn">Skip</button>
+    </div>
+    <script>
+        // API: https://random-word-api.herokuapp.com/word?number=1
+        // Fallback API: https://random-word-api.vercel.app/api?words=1
+
+        const scrambledWordEl = document.getElementById('scrambledWord');
+        const guessInput = document.getElementById('guessInput');
+        const messageEl = document.getElementById('message');
+        const scoreEl = document.getElementById('score');
+        const timerEl = document.getElementById('timer');
+        const submitBtn = document.getElementById('submitBtn');
+        const skipBtn = document.getElementById('skipBtn');
+        const hintBtn = document.getElementById('hintBtn');
+        const hintEl = document.getElementById('hint');
+
+        let currentWord = '';
+        let scrambled = '';
+        let score = 0;
+        let timer = 30;
+        let timerInterval = null;
+        let hintLoaded = false;
+
+        async function fetchWord() {
+            let word = '';
+            try {
+                // Try main API
+                let res = await fetch('https://random-word-api.herokuapp.com/word?number=1');
+                let data = await res.json();
+                word = data[0];
+                // If word is too short, fetch again
+                if (!word || word.length < 4) throw new Error('Short word');
+            } catch {
+                // Fallback API
+                let res = await fetch('https://random-word-api.vercel.app/api?words=1');
+                let data = await res.json();
+                word = data[0];
+                if (!word || word.length < 4) word = 'random';
+            }
+            return word.toLowerCase();
+        }
+
+        function scrambleWord(word) {
+            let arr = word.split('');
+            do {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+            } while (arr.join('') === word); // Ensure it's actually scrambled
+            return arr.join('');
+        }
+
+        async function fetchHint(word) {
+            hintEl.textContent = 'Loading hint...';
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+                const data = await res.json();
+                if (Array.isArray(data) && data[0]?.meanings?.[0]?.definitions?.[0]?.definition) {
+                    hintEl.textContent = "Hint: " + data[0].meanings[0].definitions[0].definition;
+                } else {
+                    hintEl.textContent = "No hint available for this word.";
+                }
+            } catch {
+                hintEl.textContent = "No hint available for this word.";
+            }
+        }
+
+        async function newRound(resetTimer = true) {
+            guessInput.value = '';
+            messageEl.textContent = '';
+            scrambledWordEl.textContent = 'Loading...';
+            hintEl.textContent = '';
+            hintLoaded = false;
+            currentWord = await fetchWord();
+            scrambled = scrambleWord(currentWord);
+            scrambledWordEl.textContent = scrambled;
+            // Adjust font size if word is too long
+            if (scrambled.length > 12) {
+                scrambledWordEl.style.fontSize = "1.4rem";
+                scrambledWordEl.style.letterSpacing = "0.18em";
+            } else if (scrambled.length > 8) {
+                scrambledWordEl.style.fontSize = "1.8rem";
+                scrambledWordEl.style.letterSpacing = "0.25em";
+            } else {
+                scrambledWordEl.style.fontSize = "2.5rem";
+                scrambledWordEl.style.letterSpacing = "0.4em";
+            }
+            guessInput.focus();
+            if (resetTimer) {
+                resetGameTimer();
+            }
+        }
+
+        function showMessage(msg, color = '#e74c3c') {
+            messageEl.textContent = msg;
+            messageEl.style.color = color;
+        }
+
+        function updateScore(val) {
+            score += val;
+            scoreEl.textContent = `Score: ${score}`;
+        }
+
+        function resetGameTimer() {
+            clearInterval(timerInterval);
+            timer = 30;
+            timerEl.textContent = timer;
+            timerInterval = setInterval(() => {
+                timer--;
+                timerEl.textContent = timer;
+                if (timer <= 0) {
+                    clearInterval(timerInterval);
+                    showMessage(`Time's up! The word was "${currentWord}".`);
+                    setTimeout(() => newRound(true), 2000);
+                }
+            }, 1000);
+        }
+
+        submitBtn.onclick = () => {
+            const guess = guessInput.value.trim().toLowerCase();
+            if (!guess) {
+                showMessage('Type your guess!');
+                return;
+            }
+            if (guess === currentWord) {
+                showMessage('Correct! 🎉', '#27ae60');
+                updateScore(10);
+                clearInterval(timerInterval);
+                setTimeout(() => newRound(true), 1200);
+            } else {
+                showMessage('Try again!');
+            }
+        };
+
+        skipBtn.onclick = () => {
+            showMessage(`Skipped! The word was "${currentWord}".`);
+            updateScore(-2);
+            clearInterval(timerInterval);
+            setTimeout(() => newRound(true), 1200);
+        };
+
+        guessInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitBtn.click();
+        });
+
+        hintBtn.onclick = () => {
+            if (!hintLoaded) {
+                fetchHint(currentWord);
+                hintLoaded = true;
+            }
+        };
+
+        // Start game
+        newRound();
+
+    </script>
+</body>
+</html>

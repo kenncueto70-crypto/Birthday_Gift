@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vocabulary Synonym & Antonym Quiz</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css?family=Montserrat:700,400&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: radial-gradient(circle at 60% 40%, #e0e7ff 0%, #a5b4fc 100%);
+            font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .quiz-container {
+            background: #fff;
+            border-radius: 22px;
+            box-shadow: 0 8px 32px rgba(60, 90, 130, 0.18), 0 1.5px 8px #a5b4fc;
+            padding: 38px 44px 32px 44px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        h1 {
+            color: #3b3b6d;
+            margin-bottom: 8px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            font-size: 2.1em;
+            text-shadow: 0 2px 8px #a5b4fc44;
+        }
+        .difficulty-select {
+            margin-bottom: 24px;
+        }
+        select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #b0c4de;
+            font-size: 1rem;
+            margin-left: 8px;
+            background: #f3f6fd;
+        }
+        .question {
+            font-size: 1.25rem;
+            margin: 28px 0 18px 0;
+            color: #34495e;
+            font-weight: 600;
+            min-height: 32px;
+            transition: color 0.3s;
+        }
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .option-btn {
+            background: #eaf1fb;
+            border: 1.5px solid #b0c4de;
+            border-radius: 10px;
+            padding: 12px 0;
+            font-size: 1.07rem;
+            cursor: pointer;
+            transition: background 0.2s, border 0.2s, transform 0.12s;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            box-shadow: 0 1px 4px #a5b4fc33;
+        }
+        .option-btn:hover:not(:disabled) {
+            background: #d0e3fa;
+            border-color: #7fa6d6;
+            transform: scale(1.04);
+        }
+        .option-btn.correct {
+            background: #a7f3d0;
+            border-color: #10b981;
+            color: #065f46;
+            animation: pop 0.4s;
+        }
+        .option-btn.wrong {
+            background: #fecaca;
+            border-color: #ef4444;
+            color: #991b1b;
+            animation: shake 0.4s;
+        }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            60% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
+            100% { transform: translateX(0); }
+        }
+        .feedback {
+            font-weight: bold;
+            margin-bottom: 16px;
+            min-height: 24px;
+            font-size: 1.1em;
+            transition: color 0.3s;
+        }
+        .score {
+            color: #3b3b6d;
+            font-size: 1.13rem;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        .next-btn, .restart-btn {
+            background: linear-gradient(90deg, #6366f1 0%, #60a5fa 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 32px;
+            font-size: 1.07rem;
+            cursor: pointer;
+            margin-top: 10px;
+            margin-right: 8px;
+            font-weight: 600;
+            box-shadow: 0 2px 8px #a5b4fc44;
+            transition: background 0.2s, transform 0.12s;
+        }
+        .next-btn:hover, .restart-btn:hover {
+            background: linear-gradient(90deg, #818cf8 0%, #38bdf8 100%);
+            transform: scale(1.04);
+        }
+        .restart-btn {
+            display: none;
+            margin-left: 8px;
+        }
+        .progress-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #e0e7ff;
+            border-radius: 6px;
+            margin-bottom: 18px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #6366f1 0%, #60a5fa 100%);
+            border-radius: 6px;
+            transition: width 0.4s;
+        }
+        .confetti {
+            pointer-events: none;
+            position: absolute;
+            left: 0; top: 0; width: 100%; height: 100%;
+            z-index: 10;
+            display: none;
+        }
+        @media (max-width: 500px) {
+            .quiz-container {
+                padding: 18px 6vw;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="quiz-container">
+        <canvas class="confetti" id="confetti"></canvas>
+        <h1>Vocabulary Quiz</h1>
+        <div class="difficulty-select">
+            <label for="difficulty">Difficulty:</label>
+            <select id="difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+            </select>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar" id="progressBar" style="width:0%"></div>
+        </div>
+        <div class="score" id="score"></div>
+        <div class="question" id="question"></div>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback"></div>
+        <button class="next-btn" id="nextBtn" style="display:none;">Next</button>
+        <button class="restart-btn" id="restartBtn">Restart</button>
+    </div>
+    <script>
+        // --- API-based Quiz Logic ---
+        // We'll use Datamuse API for synonyms/antonyms and Random Word API for random words
+        const NUM_QUESTIONS = 8;
+        let currentDifficulty = 'medium';
+        let questions = [];
+        let currentQuestion = 0;
+        let score = 0;
+        let loading = false;
+        let easyWords = [];
+        let mediumWords = [];
+        let commonWordsLoaded = false;
+
+        const scoreDiv = document.getElementById('score');
+        const questionDiv = document.getElementById('question');
+        const optionsDiv = document.getElementById('options');
+        const feedbackDiv = document.getElementById('feedback');
+        const nextBtn = document.getElementById('nextBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const progressBar = document.getElementById('progressBar');
+        const confettiCanvas = document.getElementById('confetti');
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function updateScore() {
+            scoreDiv.textContent = `Score: ${score} / ${questions.length}`;
+        }
+
+        function updateProgressBar() {
+            progressBar.style.width = `${(currentQuestion / questions.length) * 100}%`;
+        }
+
+        function showLoading(msg = "Loading...") {
+            questionDiv.textContent = msg;
+            optionsDiv.innerHTML = '';
+            feedbackDiv.textContent = '';
+            nextBtn.style.display = 'none';
+        }
+        async function loadCommonWords() {
+            if (commonWordsLoaded) return;
+            // Example: top 1000 for easy, top 3000 for medium
+            const res = await fetch('https://raw.githubusercontent.com/first20hours/google-10000-english/master/20k.txt');
+            const text = await res.text();
+            const words = text.split('\n').map(w => w.trim()).filter(w => w.length > 2 && /^[a-z]+$/.test(w));
+            easyWords = words.slice(0, 1000);
+            mediumWords = words.slice(1000, 3000);
+            commonWordsLoaded = true;
+        }
+
+        async function fetchRandomWord(minLength, maxLength) {
+            await loadCommonWords();
+            let word = "";
+            if (currentDifficulty === "easy" && easyWords.length) {
+                for (let i = 0; i < 20; i++) {
+                    word = easyWords[Math.floor(Math.random() * easyWords.length)];
+                    if (word.length >= minLength && word.length <= maxLength) return word;
+                }
+            } else if (currentDifficulty === "medium" && mediumWords.length) {
+                for (let i = 0; i < 20; i++) {
+                    word = mediumWords[Math.floor(Math.random() * mediumWords.length)];
+                    if (word.length >= minLength && word.length <= maxLength) return word;
+                }
+            } else {
+                // Hard: use random word API as before
+                for (let i = 0; i < 20; i++) {
+                    try {
+                        const res = await fetch('https://random-word-api.herokuapp.com/word?number=1');
+                        const data = await res.json();
+                        word = data[0];
+                        if (word.length >= minLength && word.length <= maxLength && /^[a-zA-Z]+$/.test(word)) {
+                            return word.toLowerCase();
+                        }
+                    } catch {}
+                }
+            }
+            // fallback
+            return "happy";
+        }
+
+        async function fetchSynonyms(word) {
+            try {
+                const res = await fetch(`https://api.datamuse.com/words?rel_syn=${word}`);
+                const data = await res.json();
+                return data.map(obj => obj.word).filter(w => w !== word);
+            } catch {
+                return [];
+            }
+        }
+
+        async function fetchAntonyms(word) {
+            try {
+                const res = await fetch(`https://api.datamuse.com/words?rel_ant=${word}`);
+                const data = await res.json();
+                return data.map(obj => obj.word).filter(w => w !== word);
+            } catch {
+                return [];
+            }
+        }
+
+        async function fetchDistractors(word, type, correct, count = 3) {
+            // For distractors, fetch unrelated words or other synonyms/antonyms
+            let distractors = [];
+            let tries = 0;
+            while (distractors.length < count && tries < 10) {
+                let candidate = await fetchRandomWord(4, 10);
+                if (
+                    candidate !== word &&
+                    candidate !== correct &&
+                    !distractors.includes(candidate)
+                ) {
+                    distractors.push(candidate);
+                }
+                tries++;
+            }
+            return distractors;
+        }
+
+        async function generateQuestion(difficulty) {
+            // Difficulty affects word length and type
+            let minLength = difficulty === "easy" ? 3 : difficulty === "medium" ? 5 : 7;
+            let maxLength = difficulty === "easy" ? 6 : difficulty === "medium" ? 8 : 12;
+            let type = Math.random() < 0.5 ? "synonym" : "antonym";
+            let word = await fetchRandomWord(minLength, maxLength);
+
+            let correct = null, choices = [];
+            if (type === "synonym") {
+                let syns = await fetchSynonyms(word);
+                if (syns.length === 0) return null;
+                correct = shuffle(syns)[0];
+                choices = [correct, ...(await fetchDistractors(word, type, correct))];
+            } else {
+                let ants = await fetchAntonyms(word);
+                if (ants.length === 0) return null;
+                correct = shuffle(ants)[0];
+                choices = [correct, ...(await fetchDistractors(word, type, correct))];
+            }
+            choices = shuffle(choices);
+            return { word, type, choices, answer: correct };
+        }
+
+        async function generateQuiz() {
+            loading = true;
+            showLoading("Generating quiz...");
+            questions = [];
+            let attempts = 0;
+            while (questions.length < NUM_QUESTIONS && attempts < NUM_QUESTIONS * 4) {
+                let q = await generateQuestion(currentDifficulty);
+                if (q && !questions.some(qq => qq.word === q.word && qq.type === q.type)) {
+                    questions.push(q);
+                }
+                attempts++;
+            }
+            if (questions.length === 0) {
+                showLoading("Couldn't generate quiz. Try again!");
+                restartBtn.style.display = 'inline-block';
+                loading = false;
+                return;
+            }
+            currentQuestion = 0;
+            score = 0;
+            updateScore();
+            updateProgressBar();
+            showQuestion();
+            loading = false;
+        }
+
+        function showQuestion() {
+            feedbackDiv.textContent = '';
+            nextBtn.style.display = 'none';
+            restartBtn.style.display = 'none';
+            updateScore();
+            updateProgressBar();
+            if (currentQuestion >= questions.length) {
+                questionDiv.textContent = "🎉 Quiz Complete!";
+                optionsDiv.innerHTML = '';
+                feedbackDiv.textContent = `Final Score: ${score} / ${questions.length}`;
+                feedbackDiv.style.color = "#10b981";
+                launchConfetti();
+                restartBtn.style.display = 'inline-block';
+                progressBar.style.width = "100%";
+                return;
+            }
+            let q = questions[currentQuestion];
+            questionDiv.textContent = `Choose the ${q.type} of "${q.word}":`;
+            optionsDiv.innerHTML = '';
+            q.choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = choice;
+                btn.onclick = () => checkAnswer(choice, btn);
+                optionsDiv.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, btn) {
+            let q = questions[currentQuestion];
+            let correctBtn = null;
+            Array.from(document.getElementsByClassName('option-btn')).forEach(b => {
+                b.disabled = true;
+                if (b.textContent === q.answer) correctBtn = b;
+            });
+            if (selected === q.answer) {
+                feedbackDiv.textContent = "Correct!";
+                feedbackDiv.style.color = "#10b981";
+                btn.classList.add('correct');
+                score++;
+            } else {
+                feedbackDiv.textContent = `Incorrect. The correct answer is "${q.answer}".`;
+                feedbackDiv.style.color = "#ef4444";
+                btn.classList.add('wrong');
+                if (correctBtn) correctBtn.classList.add('correct');
+            }
+            updateScore();
+            nextBtn.style.display = 'inline-block';
+        }
+
+        nextBtn.onclick = function() {
+            currentQuestion++;
+            showQuestion();
+        };
+
+        restartBtn.onclick = function() {
+            confettiCanvas.style.display = 'none';
+            clearConfetti();
+            generateQuiz();
+        };
+
+        document.getElementById('difficulty').onchange = function(e) {
+            currentDifficulty = e.target.value;
+            confettiCanvas.style.display = 'none';
+            clearConfetti();
+            generateQuiz();
+        };
+
+        // Confetti effect
+        let confettiParticles = [];
+        function launchConfetti() {
+            confettiCanvas.width = confettiCanvas.offsetWidth;
+            confettiCanvas.height = confettiCanvas.offsetHeight;
+            confettiCanvas.style.display = 'block';
+            confettiParticles = [];
+            for (let i = 0; i < 80; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * -confettiCanvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * 120 + 80,
+                    color: `hsl(${Math.random()*360},90%,60%)`,
+                    tilt: Math.random() * 10 - 10,
+                    tiltAngle: 0
+                });
+            }
+            requestAnimationFrame(drawConfetti);
+        }
+        function drawConfetti() {
+            const ctx = confettiCanvas.getContext('2d');
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            for (let p of confettiParticles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+            }
+            updateConfetti();
+            if (confettiParticles.length > 0) requestAnimationFrame(drawConfetti);
+        }
+        function updateConfetti() {
+            for (let p of confettiParticles) {
+                p.y += Math.cos(p.d) + 2 + p.r/2;
+                p.x += Math.sin(p.d) * 2;
+                p.d += 0.01;
+                if (p.y > confettiCanvas.height) {
+                    p.y = Math.random() * -20;
+                    p.x = Math.random() * confettiCanvas.width;
+                }
+            }
+        }
+        function clearConfetti() {
+            confettiParticles = [];
+            const ctx = confettiCanvas.getContext('2d');
+            ctx && ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+
+        // Responsive confetti canvas
+        window.addEventListener('resize', () => {
+            confettiCanvas.width = confettiCanvas.offsetWidth;
+            confettiCanvas.height = confettiCanvas.offsetHeight;
+        });
+
+        // Initial load
+        generateQuiz();
+    </script>
+</body>
+</html>

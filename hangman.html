@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Hangman Game</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #232526 0%, #414345 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #game {
+            margin: 40px auto;
+            width: 420px;
+            background: rgba(255,255,255,0.95);
+            padding: 32px 36px 36px 36px;
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.25), 0 1.5px 8px #232526;
+            position: relative;
+        }
+        h1 {
+            margin-bottom: 10px;
+            color: #2d6a4f;
+            letter-spacing: 2px;
+            font-size: 2.2em;
+            text-shadow: 0 2px 8px #b7e4c7;
+        }
+        #hangman {
+            font-family: monospace;
+            white-space: pre;
+            font-size: 1.3em;
+            margin: 20px 0 10px 0;
+            min-height: 120px;
+            color: #495057;
+            transition: all 0.3s;
+        }
+        #word {
+            font-size: 2.2em;
+            letter-spacing: 14px;
+            margin: 18px 0 10px 0;
+            color: #22223b;
+            font-weight: bold;
+            text-shadow: 0 2px 8px #e9ecef;
+            transition: color 0.3s;
+        }
+        #letters {
+            margin: 10px 0 0 0;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+        }
+        #letters button {
+            margin: 2px;
+            width: 36px;
+            height: 36px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            border: none;
+            background: #b7e4c7;
+            color: #22223b;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 1px 4px #adb5bd;
+            transition: background 0.2s, color 0.2s, transform 0.1s;
+        }
+        #letters button:disabled {
+            background: #adb5bd;
+            color: #fff;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        #letters button.correct {
+            background: #38b000;
+            color: #fff;
+            animation: pop 0.3s;
+        }
+        #letters button.wrong {
+            background: #d90429;
+            color: #fff;
+            animation: shake 0.3s;
+        }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            50% { transform: translateX(4px); }
+            75% { transform: translateX(-4px); }
+            100% { transform: translateX(0); }
+        }
+        #message {
+            font-weight: bold;
+            margin: 18px 0 10px 0;
+            font-size: 1.3em;
+            min-height: 32px;
+            color: #22223b;
+            transition: color 0.3s;
+        }
+        #restart, #hintBtn {
+            margin-top: 18px;
+            font-size: 1.1em;
+            padding: 8px 22px;
+            border-radius: 8px;
+            border: none;
+            background: #2d6a4f;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 1px 4px #adb5bd;
+            transition: background 0.2s;
+        }
+        #restart:hover, #hintBtn:hover {
+            background: #40916c;
+        }
+        #hint {
+            margin-top: 8px;
+            color: #495057;
+            font-size: 1em;
+            font-style: italic;
+            min-height: 24px;
+        }
+        .confetti {
+            pointer-events: none;
+            position: absolute;
+            left: 0; top: 0; width: 100%; height: 100%;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div id="game">
+        <h1>Hangman</h1>
+        <div>
+            <label for="difficulty">Difficulty:</label>
+            <select id="difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+            </select>
+            <button id="startBtn">Start Game</button>
+            <button id="hintBtn" style="display:none;">Hint</button>
+        </div>
+        <div id="hangman"></div>
+        <div id="word"></div>
+        <div id="letters"></div>
+        <div id="message"></div>
+        <div id="hint"></div>
+        <button id="restart" style="display:none;">Restart</button>
+        <canvas class="confetti" id="confetti" style="display:none;"></canvas>
+    </div>
+    <script>
+        // Hangman drawing stages
+        const HANGMAN_PICS = [
+            `
+            
+            
+            
+            
+            
+            =========
+            `,
+            `
+            
+            |
+            |
+            |
+            |
+            =========
+            `,
+            `
+            +---.
+            |
+            |
+            |
+            |
+            =========
+            `,
+            `
+            +---.
+            |   O
+            |
+            |
+            |
+            =========
+            `,
+            `
+            +---.
+            |   O
+            |   |
+            |
+            |
+            =========
+            `,
+            `
+            +---.
+            |   O
+            |  /|\\
+            |
+            |
+            =========
+            `,
+            `
+            +---.
+            |   O
+            |  /|\\
+            |  / \\
+            |
+            =========
+            `
+        ];
+
+        let chosenWord = "";
+        let displayWord = [];
+        let guessedLetters = [];
+        let wrongGuesses = 0;
+        let maxWrong = HANGMAN_PICS.length - 1;
+        let gameActive = false;
+
+        const wordDiv = document.getElementById('word');
+        const lettersDiv = document.getElementById('letters');
+        const hangmanDiv = document.getElementById('hangman');
+        const messageDiv = document.getElementById('message');
+        const restartBtn = document.getElementById('restart');
+        const startBtn = document.getElementById('startBtn');
+        const difficultySelect = document.getElementById('difficulty');
+        const hintBtn = document.getElementById('hintBtn');
+        const hintDiv = document.getElementById('hint');
+        const confettiCanvas = document.getElementById('confetti');
+
+        function showWord() {
+            wordDiv.textContent = displayWord.join(' ');
+        }
+
+        function showHangman() {
+            hangmanDiv.textContent = HANGMAN_PICS[wrongGuesses];
+        }
+
+        function showLetters() {
+            lettersDiv.innerHTML = '';
+            for (let i = 65; i <= 90; i++) {
+                const letter = String.fromCharCode(i);
+                const btn = document.createElement('button');
+                btn.textContent = letter;
+                btn.disabled = guessedLetters.includes(letter) || !gameActive;
+                btn.onclick = () => guessLetter(letter, btn);
+                lettersDiv.appendChild(btn);
+            }
+        }
+
+        function guessLetter(letter, btn) {
+            if (!gameActive || guessedLetters.includes(letter)) return;
+            guessedLetters.push(letter);
+            if (chosenWord.includes(letter)) {
+                for (let i = 0; i < chosenWord.length; i++) {
+                    if (chosenWord[i] === letter) displayWord[i] = letter;
+                }
+                btn.classList.add('correct');
+                showWord();
+                if (!displayWord.includes('_')) {
+                    messageDiv.textContent = "🎉 You Win!";
+                    messageDiv.style.color = "#38b000";
+                    gameActive = false;
+                    restartBtn.style.display = 'inline-block';
+                    hintBtn.style.display = 'none';
+                    launchConfetti();
+                }
+            } else {
+                wrongGuesses++;
+                btn.classList.add('wrong');
+                showHangman();
+                if (wrongGuesses >= maxWrong) {
+                    messageDiv.textContent = `💀 Game Over! Word was: ${chosenWord}`;
+                    messageDiv.style.color = "#d90429";
+                    displayWord = chosenWord.split('');
+                    showWord();
+                    gameActive = false;
+                    restartBtn.style.display = 'inline-block';
+                    hintBtn.style.display = 'none';
+                    shakeGame();
+                }
+            }
+            showLetters();
+        }
+
+        // Fetch a random word from API based on difficulty
+        async function pickWord(difficulty) {
+            let minLength = difficulty === "easy" ? 3 : difficulty === "medium" ? 6 : 9;
+            let maxLength = difficulty === "easy" ? 5 : difficulty === "medium" ? 8 : 20;
+            let word = "";
+            for (let i = 0; i < 10; i++) {
+                try {
+                    const res = await fetch('https://random-word-api.herokuapp.com/word?number=1');
+                    const data = await res.json();
+                    word = data[0].toUpperCase();
+                    if (word.length >= minLength && word.length <= maxLength && /^[A-Z]+$/.test(word)) {
+                        return word;
+                    }
+                } catch (e) {
+                    // fallback to a default word if API fails
+                    const fallback = ["HANGMAN", "JAVASCRIPT", "DIFFICULT", "COMPUTER"];
+                    return fallback[Math.floor(Math.random() * fallback.length)];
+                }
+            }
+            // fallback if no suitable word found
+            return "HANGMAN";
+        }
+
+        // Fetch a hint from dictionary API
+        async function showHint() {
+            if (!chosenWord) return;
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${chosenWord.toLowerCase()}`);
+                const data = await res.json();
+                if (Array.isArray(data) && data[0]?.meanings?.[0]?.definitions?.[0]?.definition) {
+                    hintDiv.textContent = "Hint: " + data[0].meanings[0].definitions[0].definition;
+                } else {
+                    hintDiv.textContent = "No hint available for this word.";
+                }
+            } catch {
+                hintDiv.textContent = "No hint available for this word.";
+            }
+        }
+
+        async function startGame() {
+            const difficulty = difficultySelect.value;
+            chosenWord = await pickWord(difficulty);
+            displayWord = Array.from(chosenWord, c => (c === ' ' ? ' ' : '_'));
+            guessedLetters = [];
+            wrongGuesses = 0;
+            gameActive = true;
+            messageDiv.textContent = '';
+            messageDiv.style.color = "#22223b";
+            restartBtn.style.display = 'none';
+            hintBtn.style.display = 'inline-block';
+            hintDiv.textContent = '';
+            showWord();
+            showHangman();
+            showLetters();
+            confettiCanvas.style.display = 'none';
+            clearConfetti();
+        }
+
+        function shakeGame() {
+            hangmanDiv.style.animation = "shake 0.5s";
+            setTimeout(() => hangmanDiv.style.animation = "", 500);
+        }
+
+        // Confetti effect
+        let confettiParticles = [];
+        function launchConfetti() {
+            confettiCanvas.width = confettiCanvas.offsetWidth;
+            confettiCanvas.height = confettiCanvas.offsetHeight;
+            confettiCanvas.style.display = 'block';
+            confettiParticles = [];
+            for (let i = 0; i < 120; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * -confettiCanvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * 120 + 80,
+                    color: `hsl(${Math.random()*360},90%,60%)`,
+                    tilt: Math.random() * 10 - 10,
+                    tiltAngle: 0
+                });
+            }
+            requestAnimationFrame(drawConfetti);
+        }
+        function drawConfetti() {
+            const ctx = confettiCanvas.getContext('2d');
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            for (let p of confettiParticles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+            }
+            updateConfetti();
+            if (confettiParticles.length > 0) requestAnimationFrame(drawConfetti);
+        }
+        function updateConfetti() {
+            for (let p of confettiParticles) {
+                p.y += Math.cos(p.d) + 2 + p.r/2;
+                p.x += Math.sin(p.d) * 2;
+                p.d += 0.01;
+                if (p.y > confettiCanvas.height) {
+                    p.y = Math.random() * -20;
+                    p.x = Math.random() * confettiCanvas.width;
+                }
+            }
+        }
+        function clearConfetti() {
+            confettiParticles = [];
+            const ctx = confettiCanvas.getContext('2d');
+            ctx && ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+
+        startBtn.onclick = startGame;
+        restartBtn.onclick = startGame;
+        hintBtn.onclick = showHint;
+
+        window.addEventListener('resize', () => {
+            confettiCanvas.width = confettiCanvas.offsetWidth;
+            confettiCanvas.height = confettiCanvas.offsetHeight;
+        });
+
+        showWord();
+        showHangman();
+        showLetters();
+    </script>
+</body>
+</html>

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Memory Flip Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            background: radial-gradient(circle at 60% 20%, #fffbe7 0%, #ffe066 100%);
+            font-family: 'Montserrat', 'Comic Sans MS', cursive, sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+        h1 {
+            margin-top: 2vh;
+            color: #e53d2e;
+            text-shadow: 0 2px 8px #fffbe7, 0 0 24px #ffe06688;
+            font-size: 2.5em;
+            letter-spacing: 2px;
+            animation: pop-in 1s cubic-bezier(.68,-0.55,.27,1.55);
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        .score-panel {
+            margin-bottom: 2vh;
+            font-size: 1.2em;
+            color: #b8860b;
+            background: #fffbe7cc;
+            border-radius: 12px;
+            padding: 0.7em 2em;
+            box-shadow: 0 2px 8px #ffe06644;
+            display: inline-block;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        .memory-game {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(70px, 1fr));
+            grid-gap: 18px;
+            justify-content: center;
+            margin: 4vh 0;
+            perspective: 900px;
+            width: 100%;
+            max-width: 400px;
+            box-sizing: border-box;
+        }
+        .card {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            perspective: 600px;
+            cursor: pointer;
+            position: relative;
+            border-radius: 18px;
+            box-shadow: 0 4px 18px #ffe06688, 0 1px 0 #fffbe7 inset;
+            transition: box-shadow 0.2s, transform 0.2s;
+            background: none;
+            display: flex;
+            align-items: stretch;
+            justify-content: stretch;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(.68,-0.55,.27,1.55);
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 18px;
+            box-shadow: 0 2px 12px #ffe06688;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.7em;
+            backface-visibility: hidden;
+            user-select: none;
+            top: 0;
+            left: 0;
+        }
+        .card-front {
+            background: linear-gradient(135deg, #ffe066 60%, #fffbe7 100%);
+            color: #e53d2e;
+            border: 2px solid #ffe066;
+            position: relative;
+        }
+        .card-front::after {
+            content: "❓";
+            font-size: 2.2em;
+            opacity: 0.5;
+            position: absolute;
+        }
+        .card-back {
+            background: linear-gradient(135deg, #fffbe7 60%, #ffe066 100%);
+            color: #b8860b;
+            border: 2px solid #e53d2e;
+            transform: rotateY(180deg);
+            font-size: 2.7em;
+            animation: card-pop 0.5s;
+        }
+        @keyframes card-pop {
+            0% { transform: scale(0.7) rotateY(180deg);}
+            80% { transform: scale(1.1) rotateY(180deg);}
+            100% { transform: scale(1) rotateY(180deg);}
+        }
+        .card.matched {
+            box-shadow: 0 0 32px #b8860b88, 0 0 0 #fffbe7 inset;
+            animation: matched-glow 1.2s;
+        }
+        @keyframes matched-glow {
+            0% { box-shadow: 0 0 0 #b8860b88; }
+            50% { box-shadow: 0 0 32px #b8860b88; }
+            100% { box-shadow: 0 0 0 #b8860b88; }
+        }
+        /* Win modal improvements */
+        .win-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 220px;
+            max-width: 90vw;
+            font-size: 2em;
+            color: #e53d2e;
+            background: #fffbe7ee;
+            border-radius: 16px;
+            padding: 1em 2em;
+            box-shadow: 0 2px 16px #ffe06688;
+            margin-top: 0;
+            animation: pop-in 1s cubic-bezier(.68,-0.55,.27,1.55);
+            z-index: 9999;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .win-message button {
+            margin-top: 1em;
+            background: linear-gradient(135deg, #e53d2e 60%, #ffe066 100%);
+            color: #fff;
+            border: none;
+            border-radius: 1.2em;
+            font-size: 1em;
+            font-weight: bold;
+            padding: 0.5em 1.5em;
+            cursor: pointer;
+            box-shadow: 0 2px 8px #e53d2e44;
+            transition: background 0.2s, transform 0.2s;
+        }
+        .win-message button:hover {
+            background: linear-gradient(135deg, #ffe066 60%, #e53d2e 100%);
+            color: #e53d2e;
+            transform: scale(1.08);
+        }
+        @media (max-width: 600px) {
+            .memory-game {
+                grid-template-columns: repeat(4, 22vw);
+                grid-gap: 3vw;
+                max-width: 100vw;
+                padding: 0 2vw;
+            }
+            .card {
+                font-size: 2em;
+            }
+            .win-message {
+                font-size: 1.2em;
+                padding: 0.7em 1em;
+                min-width: 120px;
+            }
+        }
+        @media (max-width: 600px) {
+            .memory-game {
+                grid-template-columns: repeat(4, 1fr);
+                grid-gap: 3vw;
+                max-width: 100vw;
+                padding: 0 2vw;
+            }
+            .card {
+                width: 100%;
+                aspect-ratio: 1 / 1;
+                min-width: 0;
+                height: auto;
+                font-size: 7vw;
+                border-radius: 8vw;
+            }
+            .card-front, .card-back {
+                font-size: 7vw;
+                border-radius: 8vw;
+            }
+        }
+        .restart-btn {
+            margin-top: 2vh;
+            background: linear-gradient(135deg, #e53d2e 60%, #ffe066 100%);
+            color: #fff;
+            border: none;
+            border-radius: 1.2em;
+            font-size: 1.1em;
+            font-weight: bold;
+            padding: 0.7em 2em;
+            cursor: pointer;
+            box-shadow: 0 2px 8px #e53d2e44;
+            transition: background 0.2s, transform 0.2s;
+        }
+        .restart-btn:hover {
+            background: linear-gradient(135deg, #ffe066 60%, #e53d2e 100%);
+            color: #e53d2e;
+            transform: scale(1.08);
+        }
+        .win-message {
+            font-size: 2em;
+            color: #e53d2e;
+            background: #fffbe7ee;
+            border-radius: 16px;
+            padding: 1em 2em;
+            box-shadow: 0 2px 16px #ffe06688;
+            margin-top: 2vh;
+            animation: pop-in 1s cubic-bezier(.68,-0.55,.27,1.55);
+        }
+        .music-btn {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 100;
+            background: #fffbe7;
+            border: 2px solid #ffe066;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            font-size: 1.5em;
+            color: #e53d2e;
+            cursor: pointer;
+            box-shadow: 0 2px 8px #ffe06644;
+            transition: background 0.2s;
+        }
+        .music-btn.active {
+            background: #ffe066;
+            color: #b8860b;
+        }
+        @media (max-width: 600px) {
+            .memory-game {
+                grid-template-columns: repeat(4, 20vw);
+                grid-gap: 3vw;
+            }
+            .card {
+                width: 20vw;
+                height: 20vw;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="music-btn" id="musicBtn" title="Toggle Music">🎵</button>
+    <h1>🃏 Memory Flip Game</h1>
+    <div class="score-panel">
+        Moves: <span id="moves">0</span> &nbsp; | &nbsp; Matches: <span id="matches">0</span> / 8
+    </div>
+    <div class="memory-game" id="game-board"></div>
+    <button class="restart-btn" id="restart">Restart</button>
+    <div id="win-message" class="win-message" style="display:none;"></div>
+    <!-- Soft background music (royalty free, short loop) -->
+    <audio id="bgMusic" src="https://cdn.pixabay.com/audio/2022/10/16/audio_12b6b7b1e7.mp3" loop></audio>
+    <script>
+        // Emoji pairs for cards
+        const emojis = ["🍄","🎩","🧩","🔀","📚","🌸","🎂","🦋"];
+        let cards = [];
+        let flipped = [];
+        let matched = [];
+        let moves = 0;
+        let matches = 0;
+        let lockBoard = false;
+        const movesSpan = document.getElementById('moves');
+        const matchesSpan = document.getElementById('matches');
+        const board = document.getElementById('game-board');
+        const restartBtn = document.getElementById('restart');
+        const winMessage = document.getElementById('win-message');
+        const bgMusic = document.getElementById('bgMusic');
+        const musicBtn = document.getElementById('musicBtn');
+        let musicOn = false;
+
+        function shuffle(array) {
+            for(let i=array.length-1; i>0; i--) {
+                const j = Math.floor(Math.random()*(i+1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function setupGame() {
+            // Reset state
+            cards = [];
+            flipped = [];
+            matched = [];
+            moves = 0;
+            matches = 0;
+            lockBoard = false;
+            movesSpan.textContent = moves;
+            matchesSpan.textContent = matches;
+            board.innerHTML = "";
+            winMessage.style.display = "none";
+
+            // Create card objects
+            let deck = shuffle([...emojis, ...emojis]);
+            deck.forEach((emoji, idx) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.index = idx;
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front"></div>
+                        <div class="card-back">${emoji}</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => flipCard(idx));
+                cards.push(card);
+                board.appendChild(card);
+            });
+        }
+
+        function flipCard(idx) {
+            if (lockBoard) return;
+            if (flipped.length === 2 || matched.includes(idx)) return;
+            if (flipped.includes(idx)) return;
+            cards[idx].classList.add('flipped');
+            flipped.push(idx);
+
+            if (flipped.length === 2) {
+                moves++;
+                movesSpan.textContent = moves;
+                const [i1, i2] = flipped;
+                const emoji1 = cards[i1].querySelector('.card-back').textContent;
+                const emoji2 = cards[i2].querySelector('.card-back').textContent;
+                if (emoji1 === emoji2) {
+                    cards[i1].classList.add('matched');
+                    cards[i2].classList.add('matched');
+                    matched.push(i1, i2);
+                    matches += 1;
+                    matchesSpan.textContent = matches;
+                    flipped = [];
+                    if (matches === emojis.length) {
+                        setTimeout(() => {
+                            winMessage.innerHTML = `🎉 You won in <b>${moves}</b> moves!<br><button class="restart-btn" onclick="setupGame()">Play Again</button>`;
+                            winMessage.style.display = "block";
+                        }, 700);
+                    }
+                } else {
+                    lockBoard = true;
+                    setTimeout(() => {
+                        cards[i1].classList.remove('flipped');
+                        cards[i2].classList.remove('flipped');
+                        flipped = [];
+                        lockBoard = false;
+                    }, 900);
+                }
+            }
+        }
+
+        restartBtn.onclick = setupGame;
+
+        // Music controls
+        musicBtn.onclick = function() {
+            musicOn = !musicOn;
+            if(musicOn) {
+                bgMusic.volume = 0.25;
+                bgMusic.play();
+                musicBtn.classList.add('active');
+            } else {
+                bgMusic.pause();
+                musicBtn.classList.remove('active');
+            }
+        };
+        // Auto play music on first interaction (mobile friendly)
+        document.body.addEventListener('pointerdown', () => {
+            if(!musicOn) {
+                bgMusic.volume = 0.25;
+                bgMusic.play();
+                musicBtn.classList.add('active');
+                musicOn = true;
+            }
+        }, {once:true});
+
+        setupGame();
+        // Expose setupGame for win message button
+        window.setupGame = setupGame;
+    </script>
+</body>
+</html>
